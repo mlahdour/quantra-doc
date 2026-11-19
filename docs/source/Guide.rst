@@ -1,0 +1,268 @@
+User's Guide
+============
+
+This guide describes how QUANTRA is organised, how an input file is written, and how a calculation is run from the
+command line or from the graphical interface.
+
+1. Package structure
+--------------------
+
+.. code-block:: text
+
+   QUANTRA/
+   ├── main.py               command line: python3 main.py <input.py> [options]
+   ├── gui.py                graphical interface: QUANTRA Code Editor
+   ├── install_conda.sh      installation script (conda)
+   ├── environment.yml       conda environment
+   ├── requirements.txt      pip requirements
+   ├── quantra/              the QUANTRA package
+   │   ├── input_reader.py   reads the Python input files
+   │   ├── console.py        console output, run summary
+   │   ├── study.py          S_N order x mesh studies
+   │   ├── plotting.py ...   geometry, flux, power and PPF figures
+   │   └── solvers/
+   │       ├── CPM1D.py, CPM2D.py, Slab.py, Cylinder.py, Sphere.py     collision probability method
+   │       ├── SN2D.py, SN3D.py, dd_adapter.py, ddsn.py                discrete ordinates (diamond difference)
+   │       ├── sn_kernel.py, sn_quadrature.py                          sweep kernels (Numba), quadratures
+   │       ├── dense_*.py                                              Dense format: sweeps, GMRES, Anderson
+   │       └── tt_*.py                                                 Tensor Train format: TT-SVD, TT sweep,
+   │                                                                   TT-GMRES, low-rank angular flux
+   ├── examples/             input files: 1D/ (slab, cylinder, sphere), 2D/ (C5G7), 3D/ (C5G7)
+   ├── tests/                test suite (python3 -m pytest tests) and small test inputs
+   ├── scripts/, tools/      helper scripts (rank scans, saved plots, OpenMC comparison)
+   ├── docs/                 technical notes and this documentation (docs/source)
+   ├── assets/               icons and logos of the interface
+   └── output/               results (created by the runs)
+
+2. Input files
+--------------
+
+QUANTRA input files are **Python files**. A file defines the problem and the solver reads it; the command-line options
+override the settings it contains. The examples are in the ``examples/`` folder:
+
+.. code-block:: text
+
+   examples/
+   ├── 1D/
+   │   ├── slab/        CPM slab benchmarks (Sood et al. critical problems, C5G7 1D)
+   │   ├── cylinder/    CPM cylinder benchmarks
+   │   └── sphere/      CPM sphere benchmarks
+   ├── 2D/c5g7_2d.py    S_N C5G7 2D quarter core with cylindrical pins
+   └── 3D/c5g7_3d.py    S_N C5G7 3D benchmark with cylindrical pins and axial layers
+
+2.1 One-dimensional CPM inputs
+******************************
+
+A 1D input has three parts: the materials, the geometry and the settings, packed by ``build_input``.
+
+.. code-block:: python
+
+   urrb = material(id=1, name="URRb",
+                   total=[0.88721, 2.9727], nu_fission=[0.00209, 0.07391],
+                   fission=[0.00209, 0.07391], chi=[1.0, 0.0],
+                   scatter=[[0.838920, 0.04635],
+                            [0.000767, 2.91830]])          # scatter[g_from][g_to]
+   h2o  = material(id=2, name="H2O", ...)
+   materials = [urrb, h2o]
+
+   geometry = geometry(
+       geometry_type="slab",                    # "slab", "cylinder" or "sphere"
+       core=[1],
+       assemblies=[{"id": 1, "assembly": [2, 1, 2]}],       # pin cells from left to right
+       pin_cells=[{"id": 1, "name": "URRb", "width": [9.726784], "mat_fill": [1], "fine_mesh": [100]},
+                  {"id": 2, "name": "H2O",  "width": [5.630757], "mat_fill": [2], "fine_mesh": [100]}],
+       boundary=("Vacuum", "Vacuum"),            # or "Reflective"
+   )
+
+   settings = run_settings(title="URRb-H2Oa(5)-2-0-SL", reference_keff=1.0,
+                           angular_discretizations=10, legendre_order=0,
+                           max_iter=200, tolerance=1.0e-6)
+
+   INPUT_DATA = build_input(materials=materials, geometry=geometry, settings=settings)
+
+The hierarchy is ``core -> assembly ids -> pin-cell ids -> material ids``; ``fine_mesh`` gives the number of flat-source
+regions of each zone.
+
+2.2 Two-dimensional S\ :sub:`N` inputs
+**************************************
+
+2D inputs are written as plain variables (``examples/2D/c5g7_2d.py``): the settings, the pin cells, the assemblies and
+the core drawn as maps seen from above, and the materials with each scattering matrix written as a matrix.
+
+.. code-block:: python
+
+   TITLE = "C5G7 2D benchmark"
+   REFERENCE_KEFF = 1.18640          # OpenMC, +- 6 pcm
+   FORMAT = "tt"                     # "dense", "tt" or "compare"
+   QUADRATURE = "product"            # "level-symmetric", "legendre-chebyshev" or "product"
+   SN_ORDER = 20                     # S_N order (product: azimuthal angles per quadrant)
+   CELLS_PER_PIN = 8                 # n x n cells per pin
+   MESH = "square"                   # "square": each pin as a square of the same area; "cylinder": volume fractions
+
+   PITCH = 1.26                      # cm
+   BOUNDARY = {"left": "Reflective", "right": "Vacuum", "bottom": "Reflective", "top": "Vacuum"}
+   PIN_CELLS = {1: ("UO2", [0.54], [1, 7]), ..., 7: ("Moderator", [], [7])}   # id: (name, radii, materials in -> out)
+   ASSEMBLIES = {1: UO2_ASSEMBLY, 2: MOX_ASSEMBLY, 3: WATER_ASSEMBLY}           # 17 x 17 maps of pin ids
+   CORE = """
+       3 3 3
+       2 1 3
+       1 2 3
+   """
+   MATERIALS = {1: {"name": "UO2", "total": [...], "nu_fission": [...], "fission": [...], "chi": [...],
+                    "scatter": [[...], ...]}, ...}
+
+Optional settings: ``TT_ANGULAR`` (``"auto"``: low-rank angular flux, the default; or ``"full"``),
+``TT_ANGULAR_RANK`` (16), ``TT_EPS`` (1e-5), ``TT_MAX_RANK``, ``POLAR_ANGLES``, ``POSITIVITY_CHECK`` (``"stop"`` or
+``"warn"``), ``TOL_K`` (1e-6), ``TOL_FLUX`` (1e-5), ``MAX_ITER`` (500), and ``PARAMETERS = {...}`` for any other
+solver entry.
+
+2.3 Three-dimensional S\ :sub:`N` inputs
+****************************************
+
+3D inputs are written as an ``INPUT_DATA`` dictionary (``examples/3D/c5g7_3d.py``). The settings at the top of the
+file have the same meaning as in 2D, and the axial layers are listed from bottom to top:
+
+.. code-block:: python
+
+   SN_ORDER = 32                     # S_N order
+   QUADRATURE = "legendre-chebyshev"
+   TT_ANGULAR = "low-rank"           # TT format: low-rank angular flux (Peng & McClarren) or "full"
+   TT_ANGULAR_RANK = 16              # rank per octant
+   CELLS_PER_PIN = 4                 # n x n cells per pin
+   POSITIVITY_CHECK = "stop"         # "warn" runs meshes that do not meet sigma_t h / |cos| <= 2
+   AXIAL = [
+       {"name": "Fuel",                  "height": 192.78, "cells": 18, "fill": "core"},
+       {"name": "Upper water reflector", "height": 21.42,  "cells": 2,  "fill": "core", ...},
+   ]
+
+3. Running from the command line
+--------------------------------
+
+.. code-block:: bash
+
+   python3 main.py examples/1D/slab/PUa-1-0-SL.py
+   python3 main.py examples/2D/c5g7_2d.py --format compare --order 4 --cells 8
+   python3 main.py examples/3D/c5g7_3d.py --format tt --order 32 --tt-angular-rank 16
+
+.. image:: _images/cli_run.png
+   :width: 80%
+   :alt: QUANTRA on the command line
+
+Useful options (``python3 main.py --help`` lists all of them):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 15 55
+
+   * - Option
+     - Applies to
+     - Meaning
+   * - ``--format dense|tt|compare``
+     - all
+     - Dense format, Tensor Train format, or both with a comparison table
+   * - ``--workers N``
+     - all
+     - CPU budget (default: all visible CPUs); the Dense and TT formats use the same threads
+   * - ``--max-iterations N``
+     - all
+     - maximum outer iterations
+   * - ``--plots`` / ``--no-plots``
+     - all
+     - save the result figures
+   * - ``--outdir DIR``
+     - all
+     - output folder (default ``output``)
+   * - ``--tt-linear gmres|als|mals``
+     - CPM
+     - TT linear solver of each power iteration
+   * - ``--tt-rank``, ``--tt-eps``
+     - CPM
+     - TT rank cap and rounding tolerance
+   * - ``--order N``
+     - S\ :sub:`N`
+     - S\ :sub:`N` order: 2 ... 20 (level-symmetric), any even order (Legendre-Chebyshev, e.g. 32, 100), azimuthal
+       angles per quadrant (product)
+   * - ``--quadrature``
+     - S\ :sub:`N`
+     - ``level-symmetric``, ``product`` or ``legendre-chebyshev``
+   * - ``--cells n``
+     - S\ :sub:`N`
+     - n × n Cartesian cells per pin
+   * - ``--mesh square|cylinder``
+     - S\ :sub:`N`
+     - pins as equal-area squares (no mixed cells) or circles by volume fractions
+   * - ``--tt-flux-eps``
+     - S\ :sub:`N` TT
+     - TT tolerance of the flux (default 1e-5)
+   * - ``--tt-angular``, ``--tt-angular-rank``
+     - S\ :sub:`N` TT
+     - low-rank angular flux and its rank per octant (default 16)
+   * - ``--ignore-positivity``
+     - S\ :sub:`N`
+     - solve even if the mesh violates :math:`\sigma_t h / |\mu| \le 2` (see below)
+   * - ``--study``, ``--study-orders``, ``--study-meshes``
+     - 2D/3D S\ :sub:`N`
+     - discretisation study over S\ :sub:`N` orders and a mesh ladder
+   * - ``--geometry-only``
+     - 2D/3D S\ :sub:`N`
+     - save the geometry and mesh picture without solving
+
+.. admonition:: Positivity check of the diamond difference
+   :class: warning
+
+   The diamond-difference scheme keeps the angular flux of a cell non-negative only if
+   :math:`\sigma_t h / |\cos| \le 2` along every axis and direction (in 3D: :math:`dx` with :math:`|\mu|`,
+   :math:`dy` with :math:`|\eta|`, :math:`dz` with :math:`|\xi|`). When a mesh violates it, QUANTRA prints a red
+   warning and makes no calculation. Use a finer mesh or a lower S\ :sub:`N` order, or run anyway with
+   ``--ignore-positivity`` (``POSITIVITY_CHECK = "warn"`` in the input). The axial cells of the C5G7 3D model
+   (about 10.7 cm) always need ``"warn"``.
+
+4. Running from the graphical interface
+---------------------------------------
+
+Start the QUANTRA Code Editor with:
+
+.. code-block:: bash
+
+   python3 gui.py
+
+.. image:: _images/gui_editor.png
+   :width: 100%
+   :alt: QUANTRA Code Editor
+
+1. Open an input file from the file tree (``examples/``) and edit it in the editor.
+2. Choose the calculation mode: **Dense**, **Tensor Train**, or **Dense vs TT**, the number of CPUs and the maximum
+   number of iterations.
+3. Press **Solve k-effective** (or the green run button). The output appears in the terminal panel below the editor.
+4. **Discretisation study (S**\ :sub:`N` **× mesh)** opens a dialog for an order × mesh study.
+5. After the run, the **Geometry**, **Scalar Flux**, **Power** and **PPF** buttons plot the results (2D or 3D view).
+
+The interface runs the same ``main.py``, so a run from the interface and a run from the command line give the same
+numbers.
+
+5. Output
+---------
+
+Results are written to the ``output`` folder (or ``--outdir``):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - File
+     - Content
+   * - ``<input>_flux_dense.npz``, ``<input>_flux_tt.npz``
+     - scalar flux, power, pin power and PPF, mesh, k-effective, iteration history, timings and memory
+   * - ``<input>_summary.json``
+     - run summary of each format
+   * - ``<input>_comparison.csv``
+     - Dense versus TT comparison (compare mode)
+   * - ``<input>_solver.log``
+     - full solver log
+   * - ``<input>_results.png``, ``<input>_geometry.png``
+     - figures (with ``--plots`` or ``--geometry-only``)
+   * - ``<input>_study.csv``, ``.json``, ``.png``
+     - order × mesh study
+
+At the end of a run the console prints a **Run Summary** with, for each format, k-effective, the error against the
+reference in pcm, the iterations, the build and solve times, the storage and the peak memory.
