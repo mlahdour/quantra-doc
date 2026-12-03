@@ -18,20 +18,20 @@ QUANTRA solves the k-eigenvalue problem with two transport methods:
   pin cells (C5G7), with matrix-free transport sweeps and GMRES in the Dense format, and the TT sweep, TT-GMRES and
   the low-rank angular method of Peng and McClarren in the TT format.
 
-.. image:: _images/quantra_workflow.png
+.. image:: _images/quantra_showcase.gif
    :width: 100%
-   :alt: QUANTRA workflow
+   :alt: QUANTRA in action on the C5G7 3D benchmark: the QUANTRA Code Editor and the command line running Dense
+         and TT side by side, with the 3D geometry, the radial and axial geometry, the scalar flux over the energy
+         groups, the pin power and the power peaking factor
 
 QUANTRA can be used from the **command line** (``python3 main.py input.py``), for scripts, batch jobs and HPC
 clusters, or from the **graphical interface** (``python3 gui.py``), the QUANTRA Code Editor written with
 `PySide6 <https://pypi.org/project/PySide6/>`_, which edits inputs, runs the Dense format, the TT format or both,
 launches S\ :sub:`N` order × mesh studies, and plots the geometry, scalar flux, power and power peaking factor.
 
-.. image:: _images/quantra_showcase.gif
+.. image:: _images/gui_editor.png
    :width: 100%
-   :alt: QUANTRA in action on the C5G7 3D benchmark: the QUANTRA Code Editor and the command line running Dense
-         and TT side by side, with the 3D geometry, the radial and axial geometry, the scalar flux over the energy
-         groups, the pin power and the power peaking factor
+   :alt: QUANTRA Code Editor
 
 .. admonition:: Source code and tutorial video
    :class: note
