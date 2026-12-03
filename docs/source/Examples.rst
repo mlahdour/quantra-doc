@@ -25,7 +25,7 @@ Run both formats and the comparison:
 
 .. code-block:: bash
 
-   python3 main.py "examples/1D/slab/URRb-H2Oa(5)-2-0-SL.py" --format compare --plots
+   quantra "examples/1D/slab/URRb-H2Oa(5)-2-0-SL.py" --format compare --plots
 
 .. code-block:: text
 
@@ -60,7 +60,7 @@ A one-group plutonium cylinder with a water reflector (``examples/1D/cylinder/PU
 
 .. code-block:: bash
 
-   python3 main.py "examples/1D/cylinder/PUb-H2O(10)-1-0-CY.py" --format compare
+   quantra "examples/1D/cylinder/PUb-H2O(10)-1-0-CY.py" --format compare
 
 1.3 Sphere: PU-2-0-SP
 *********************
@@ -94,14 +94,14 @@ The geometry picture (left) and the cells of one pin (right) are saved without s
 
 .. code-block:: bash
 
-   python3 main.py examples/2D/c5g7_2d.py --geometry-only
+   quantra examples/2D/c5g7_2d.py --geometry-only
 
 A small run in both formats (S\ :sub:`4` product set, 4 × 4 cells per pin, 41,616 cells; this coarse mesh needs
 ``--ignore-positivity``):
 
 .. code-block:: bash
 
-   python3 main.py examples/2D/c5g7_2d.py --format compare --order 4 --cells 4 --ignore-positivity --plots
+   quantra examples/2D/c5g7_2d.py --format compare --order 4 --cells 4 --ignore-positivity --plots
 
 .. code-block:: text
 
@@ -145,16 +145,45 @@ On fine meshes (up to 16 × 16 cells per pin) the TT format stays within 2.4 pcm
 ----------------------------------
 
 The 3D C5G7 core (NEA/NSC/DOC(2005)16): 192.78 cm of fuel and a 21.42 cm upper water reflector, with the same
-assemblies as in 2D (``examples/3D/c5g7_3d.py``). The reference k-effective of this model is 1.18367 (OpenMC).
+assemblies as in 2D (``examples/3D/c5g7_3d.py``). The reference k-effective of this model is 1.18367 (OpenMC, ± 6 pcm).
+The guide tubes and fission chambers run through the upper reflector.
 
 .. image:: _images/c5g7_3d_geometry.png
    :width: 60%
    :alt: C5G7 3D geometry
 
+The radial map (a), the cells of one pin (b) and the axial x–z cut (c):
+
+.. image:: _images/c5g7_3d_geometry_cuts.png
+   :width: 100%
+   :alt: C5G7 3D geometry: radial map, pin-cell mesh and axial cut
+
 .. code-block:: bash
 
-   python3 main.py examples/3D/c5g7_3d.py --geometry-only
-   python3 main.py examples/3D/c5g7_3d.py --format compare --order 32 --tt-angular-rank 16 --ignore-positivity
+   quantra examples/3D/c5g7_3d.py --geometry-only
+   quantra examples/3D/c5g7_3d.py --format compare
+
+The run below uses the settings of the example file, Dense vs TT on 12 CPUs, from the graphical interface. The two
+formats give :math:`k_{eff} = 1.185946` (Dense) and 1.185928 (TT), 1.8 pcm apart. The error against the reference
+comes from the coarse default discretisation of the example; it falls with ``--order`` and ``--cells``.
+
+Scalar flux, shown here for the thermal group 7 (the ← and → toolbar arrows step through the seven groups):
+
+.. image:: _images/c5g7_3d_flux.png
+   :width: 100%
+   :alt: C5G7 3D scalar flux of group 7, Dense and TT solvers
+
+Pin power, normalised to a maximum of 1:
+
+.. image:: _images/c5g7_3d_power.png
+   :width: 100%
+   :alt: C5G7 3D pin power, Dense and TT solvers
+
+Pin power peaking factor:
+
+.. image:: _images/c5g7_3d_ppf.png
+   :width: 100%
+   :alt: C5G7 3D pin power peaking factor, Dense and TT solvers
 
 At S\ :sub:`32` (Legendre-Chebyshev, 2,048 directions) with 4 × 4 cells per pin and 20 axial layers
 (832,320 cells), the Dense format gives :math:`k_{eff} = 1.184593` and the TT format 1.184569 (−2.4 pcm); the TT
@@ -163,4 +192,15 @@ format needs 43.7 × less peak memory and runs 2.7 × faster.
 .. note::
 
    The axial cells of this model (about 10.7 cm) do not meet the diamond-difference positivity condition on the
-   z axis, so the run needs ``--ignore-positivity`` or ``POSITIVITY_CHECK = "warn"`` in the input.
+   z axis, so the example sets ``POSITIVITY_CHECK = "warn"`` (or run with ``--ignore-positivity``).
+
+4. C5G7 3D extension: rodded configurations
+-------------------------------------------
+
+The extension of the 3D benchmark inserts control rods into the guide tubes from the top
+(``examples/3D/c5g7_3d_rodded_a.py`` and ``examples/3D/c5g7_3d_rodded_b.py``). The reference k-effective is
+1.12794 for Rodded A and 1.07756 for Rodded B (OpenMC, ± 6 pcm).
+
+.. code-block:: bash
+
+   quantra examples/3D/c5g7_3d_rodded_b.py --format compare

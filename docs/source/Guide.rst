@@ -10,16 +10,19 @@ command line or from the graphical interface.
 .. code-block:: text
 
    QUANTRA/
-   ├── main.py               command line: python3 main.py <input.py> [options]
-   ├── gui.py                graphical interface: QUANTRA Code Editor
+   ├── pyproject.toml        package description: pip install -e . gives the quantra and quantra-gui commands
    ├── install_conda.sh      installation script (conda)
    ├── environment.yml       conda environment
    ├── requirements.txt      pip requirements
+   ├── main.py               command line without installing: python3 main.py <input.py> [options]
+   ├── gui.py                graphical interface: QUANTRA Code Editor
    ├── quantra/              the QUANTRA package
+   │   ├── cli.py            the quantra command: quantra <input.py> [options]
+   │   ├── gui_launcher.py   the quantra-gui command
    │   ├── input_reader.py   reads the Python input files
    │   ├── console.py        console output, run summary
    │   ├── study.py          S_N order x mesh studies
-   │   ├── plotting.py ...   geometry, flux, power and PPF figures
+   │   ├── plotting.py ...   geometry, flux, power and PPF figures (2D and rotatable 3D views)
    │   └── solvers/
    │       ├── CPM1D.py, CPM2D.py, Slab.py, Cylinder.py, Sphere.py     collision probability method
    │       ├── SN2D.py, SN3D.py, dd_adapter.py, ddsn.py                discrete ordinates (diamond difference)
@@ -27,7 +30,7 @@ command line or from the graphical interface.
    │       ├── dense_*.py                                              Dense format: sweeps, GMRES, Anderson
    │       └── tt_*.py                                                 Tensor Train format: TT-SVD, TT sweep,
    │                                                                   TT-GMRES, low-rank angular flux
-   ├── examples/             input files: 1D/ (slab, cylinder, sphere), 2D/ (C5G7), 3D/ (C5G7)
+   ├── examples/             input files: 1D/ (slab, cylinder, sphere), 2D/ (C5G7), 3D/ (C5G7 unrodded, rodded A, B)
    ├── tests/                test suite (python3 -m pytest tests) and small test inputs
    ├── scripts/, tools/      helper scripts (rank scans, saved plots, OpenMC comparison)
    ├── docs/                 technical notes and this documentation (docs/source)
@@ -48,7 +51,10 @@ override the settings it contains. The examples are in the ``examples/`` folder:
    │   ├── cylinder/    CPM cylinder benchmarks
    │   └── sphere/      CPM sphere benchmarks
    ├── 2D/c5g7_2d.py    S_N C5G7 2D quarter core with cylindrical pins
-   └── 3D/c5g7_3d.py    S_N C5G7 3D benchmark with cylindrical pins and axial layers
+   └── 3D/
+       ├── c5g7_3d.py           S_N C5G7 3D benchmark (unrodded) with cylindrical pins and axial layers
+       ├── c5g7_3d_rodded_a.py  C5G7 3D extension, Rodded A configuration
+       └── c5g7_3d_rodded_b.py  C5G7 3D extension, Rodded B configuration
 
 2.1 One-dimensional CPM inputs
 ******************************
@@ -138,17 +144,21 @@ file have the same meaning as in 2D, and the axial layers are listed from bottom
 3. Running from the command line
 --------------------------------
 
+Once QUANTRA is installed (:doc:`Installation`), the ``quantra`` command runs an input file from any folder:
+
 .. code-block:: bash
 
-   python3 main.py examples/1D/slab/PUa-1-0-SL.py
-   python3 main.py examples/2D/c5g7_2d.py --format compare --order 4 --cells 8
-   python3 main.py examples/3D/c5g7_3d.py --format tt --order 32 --tt-angular-rank 16
+   quantra examples/1D/slab/PUa-1-0-SL.py
+   quantra examples/2D/c5g7_2d.py --format compare --order 4 --cells 8
+   quantra examples/3D/c5g7_3d.py --format tt --order 32 --tt-angular-rank 16
+
+``python3 main.py <input.py>`` from the QUANTRA folder, or ``python -m quantra <input.py>``, does the same.
 
 .. image:: _images/cli_run.png
    :width: 80%
    :alt: QUANTRA on the command line
 
-Useful options (``python3 main.py --help`` lists all of them):
+Useful options (``quantra --help`` lists all of them):
 
 .. list-table::
    :header-rows: 1
@@ -175,7 +185,7 @@ Useful options (``python3 main.py --help`` lists all of them):
    * - ``--tt-linear gmres|als|mals``
      - CPM
      - TT linear solver of each power iteration
-   * - ``--tt-rank``, ``--tt-eps``
+   * - ``--tt-rank``, ``--tt-tolerance``
      - CPM
      - TT rank cap and rounding tolerance
    * - ``--order N``
@@ -220,15 +230,15 @@ Useful options (``python3 main.py --help`` lists all of them):
 4. Running from the graphical interface
 ---------------------------------------
 
-Start the QUANTRA Code Editor with:
+Start the QUANTRA Code Editor from any folder with:
 
 .. code-block:: bash
 
-   python3 gui.py
+   quantra-gui                       # or, from the QUANTRA folder: python3 gui.py
 
 .. image:: _images/gui_editor.png
    :width: 100%
-   :alt: QUANTRA Code Editor
+   :alt: QUANTRA Code Editor running the C5G7 3D benchmark in the Dense vs TT mode on 12 CPUs
 
 1. Open an input file from the file tree (``examples/``) and edit it in the editor.
 2. Choose the calculation mode: **Dense**, **Tensor Train**, or **Dense vs TT**, the number of CPUs and the maximum
@@ -236,8 +246,12 @@ Start the QUANTRA Code Editor with:
 3. Press **Solve k-effective** (or the green run button). The output appears in the terminal panel below the editor.
 4. **Discretisation study (S**\ :sub:`N` **× mesh)** opens a dialog for an order × mesh study.
 5. After the run, the **Geometry**, **Scalar Flux**, **Power** and **PPF** buttons plot the results (2D or 3D view).
+   Each figure opens in its own window. The 3D views can be rotated with the mouse; in Dense vs TT mode the Dense and
+   TT results are drawn side by side and turn together. In the scalar flux window, the ← and → arrows of the toolbar
+   (or of the keyboard) step through the energy groups. The toolbar also pans, zooms and saves the figure. The
+   figures are shown in :doc:`Examples`.
 
-The interface runs the same ``main.py``, so a run from the interface and a run from the command line give the same
+The interface runs the same solver as the ``quantra`` command, so a run from the interface and a run from the command line give the same
 numbers.
 
 5. Output
