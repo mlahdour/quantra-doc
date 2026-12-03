@@ -4,15 +4,16 @@ Tutorial Video
 A step-by-step video shows how to install QUANTRA, run it from the command line and from the graphical interface,
 and read the results (k-effective, scalar flux, power and power peaking factor).
 
-* **Watch or download:**
-  `QUANTRA_Tutorial.mp4 <https://github.com/mlahdour/QUANTRA/releases/download/v3.0.0/QUANTRA_Tutorial.mp4>`_
-  (51.6 MB)
-* It is attached to the `v3.0.0 release <https://github.com/mlahdour/QUANTRA/releases/tag/v3.0.0>`_ of the
-  repository.
+.. raw:: html
 
-.. note::
+   <video controls preload="metadata" playsinline poster="_static/QUANTRA_Tutorial_poster.png"
+          style="width: 100%; height: auto; border-radius: 6px; background: #0a0f1e;">
+     <source src="_static/QUANTRA_Tutorial.mp4" type="video/mp4">
+     Your browser cannot play this video:
+     <a href="_static/QUANTRA_Tutorial.mp4">download QUANTRA_Tutorial.mp4</a>.
+   </video>
 
-   The repository is private: the video opens for users with access to it (see :doc:`Help`).
+* **Download:** `QUANTRA_Tutorial.mp4 <_static/QUANTRA_Tutorial.mp4>`_ (51.6 MB)
 
 Related pages
 -------------
