@@ -27,9 +27,11 @@ clusters, or from the **graphical interface** (``python3 gui.py``), the QUANTRA 
 `PySide6 <https://pypi.org/project/PySide6/>`_, which edits inputs, runs the Dense format, the TT format or both,
 launches S\ :sub:`N` order × mesh studies, and plots the geometry, scalar flux, power and power peaking factor.
 
-.. image:: _images/gui_editor.png
+.. image:: _images/quantra_showcase.gif
    :width: 100%
-   :alt: QUANTRA Code Editor
+   :alt: QUANTRA in action on the C5G7 3D benchmark: the QUANTRA Code Editor and the command line running Dense
+         and TT side by side, with the 3D geometry, the radial and axial geometry, the scalar flux over the energy
+         groups, the pin power and the power peaking factor
 
 .. admonition:: Source code and tutorial video
    :class: note
