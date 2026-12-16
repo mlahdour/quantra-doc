@@ -230,7 +230,8 @@ Useful options (``quantra --help`` lists all of them):
 4. Running from the graphical interface
 ---------------------------------------
 
-Start the QUANTRA Code Editor from any folder with:
+Start the QUANTRA Code Editor from the QUANTRA icon in the applications menu or the dock (see
+:ref:`desktop-launcher`), or from any folder with:
 
 .. code-block:: bash
 
@@ -238,21 +239,100 @@ Start the QUANTRA Code Editor from any folder with:
 
 .. image:: _images/gui_editor.png
    :width: 100%
-   :alt: QUANTRA Code Editor running the C5G7 3D benchmark in the Dense vs TT mode on 12 CPUs
+   :alt: QUANTRA Code Editor 3.0.0 running the C5G7 3D benchmark in the Dense vs TT mode, with the live progress
+         in the status bar
 
-1. Open an input file from the file tree (``examples/``) and edit it in the editor.
-2. Choose the calculation mode: **Dense**, **Tensor Train**, or **Dense vs TT**, the number of CPUs and the maximum
-   number of iterations.
-3. Press **Solve k-effective** (or the green run button). The output appears in the terminal panel below the editor.
-4. **Discretisation study (S**\ :sub:`N` **× mesh)** opens a dialog for an order × mesh study.
-5. After the run, the **Geometry**, **Scalar Flux**, **Power** and **PPF** buttons plot the results (2D or 3D view).
-   Each figure opens in its own window. The 3D views can be rotated with the mouse; in Dense vs TT mode the Dense and
-   TT results are drawn side by side and turn together. In the scalar flux window, the ← and → arrows of the toolbar
-   (or of the keyboard) step through the energy groups. The toolbar also pans, zooms and saves the figure. The
-   figures are shown in :doc:`Examples`.
+The window has four parts:
 
-The interface runs the same solver as the ``quantra`` command, so a run from the interface and a run from the command line give the same
-numbers.
+* the **sidebar**, with the file tree (the ``examples/`` folder opens at start), the **Simulation & Visualization**
+  panel and the partner logos;
+* the **editor**, with one tab per open file (input files, ``README.md``, solver logs);
+* the **terminal**, a real terminal that runs in the ``quantra`` conda environment and shows the solver output;
+* the **status bar**, with the selected input file on the left and the progress of the running calculation on the
+  right.
+
+4.1 Running a calculation
+*************************
+
+1. Click an input file in the file tree, or switch to its tab: the active tab sets the input used by **Solve**, the
+   discretisation study and the plot buttons. The panel shows it above the Solve button (**Input:** ``c5g7_3d.py``).
+   A file that is already open is shown in its tab, not opened a second time.
+2. Choose the calculation mode, **Dense**, **Tensor Train** or **Dense vs TT**, the number of CPUs and the maximum
+   number of iterations. When an input allows only one format (a square 2D mesh: Dense only), an orange note under
+   the plot buttons says why.
+3. Press **Solve k-effective** (button, green run icon, or **F5**). **Stop** (red icon, or **Shift+F5**) ends the
+   calculation.
+4. **Discretisation study…** opens a dialog for a study over several S\ :sub:`N` orders, each on a ladder of
+   spatial meshes.
+
+While a calculation runs, the right side of the status bar shows its progress, updated every second:
+
+.. code-block:: text
+
+   ●  Running c5g7_3d.py  |  Tensor Train (2 of 2)  |  it 20, k = 1.185737  |  01:15  |  RAM 1.2 GB (peak 1.4 GB)
+
+that is, the input, the format being solved (in Dense vs TT mode, which of the two), the outer iteration and the
+latest k-effective, the elapsed time and the memory of the calculation. In a discretisation study it also counts
+the finished cases. At the end, the same place keeps a summary of the last run (status, time, k-effective of each
+format and peak memory).
+
+4.2 Plotting the results
+************************
+
+After the run, the **Geometry**, **Scalar Flux**, **Power** and **PPF** buttons (also in the **View** menu) plot the
+results of the selected input, in a 2D or 3D view. Each figure opens in its own window. The 3D views can be rotated
+with the mouse; in Dense vs TT mode the Dense and TT results are drawn side by side and turn together. In the scalar
+flux window, the ← and → arrows of the toolbar (or of the keyboard) step through the energy groups. The toolbar also
+pans, zooms and saves the figure. The figures are shown in :doc:`Examples`.
+
+4.3 Past runs and comparison
+****************************
+
+**Past runs and comparison…** (button in the panel, **Run** menu, or **Ctrl+H**) lists the past calculations, newest
+first: date, input, type (Solve, Dense vs TT, study case), case, format, k-effective, error against the
+``REFERENCE_KEFF`` of the input in pcm, TT − Dense difference, iterations, solve time, peak memory, number of cells and
+status. The list can be sorted by any column and filtered (all runs, the selected input, Solve runs or study cases).
+
+* Select a run and press **Scalar Flux**, **Power**, **PPF** or **Geometry** (or double-click it) to plot it again;
+  select the Dense and the TT row of the same run to plot them side by side.
+* Select two runs and press **Compare the two selected runs**: a table gives both k-effective values and their
+  difference in pcm, and the ratios of solve time, peak memory and stored data.
+* **Open solver log** opens the log of the selected run in a tab.
+
+Every finished run is kept in ``output/run_history.jsonl``. A later run of the same input and format replaces the
+saved fields, so the plots are available for the latest run of each input and format; the numbers of the older runs
+stay in the list.
+
+4.4 Menus, toolbar and shortcuts
+********************************
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 85
+
+   * - Menu
+     - Entries
+   * - File
+     - New (Ctrl+N), Open (Ctrl+O), Save (Ctrl+S), Save As (Ctrl+Shift+S), Open Output Folder, Exit (Ctrl+Q)
+   * - Edit
+     - Undo, Redo, Cut, Copy, Paste, Find (Ctrl+F), Find Next (F3)
+   * - Run
+     - Solve k-effective (F5), Discretisation Study, Past Runs and Comparison (Ctrl+H), Stop (Shift+F5)
+   * - View
+     - Geometry, Scalar Flux, Power, PPF; Editor Theme (Dark or Light); Show Toolbar
+   * - Terminal
+     - Copy Full Terminal Log (Ctrl+Shift+L), Clear Terminal Output
+   * - Help
+     - Online Documentation (F1), Tutorial Video, About QUANTRA
+
+The toolbar groups the frequent actions: New, Open, Save | Solve, Stop | Plot the scalar flux, Open the output
+folder | Undo, Redo, Find | Documentation. Each tooltip gives the shortcut.
+
+The editor colours Python, YAML and Markdown files, keeps long lines on one line (scroll sideways), and has a dark
+theme by default; **View → Editor Theme** switches to a light theme, and the choice is kept for the next session.
+
+The interface runs the same solver as the ``quantra`` command, so a run from the interface and a run from the command
+line give the same numbers.
 
 5. Output
 ---------
@@ -277,6 +357,10 @@ Results are written to the ``output`` folder (or ``--outdir``):
      - figures (with ``--plots`` or ``--geometry-only``)
    * - ``<input>_study.csv``, ``.json``, ``.png``
      - order × mesh study
+   * - ``run_history.jsonl``
+     - every finished run (graphical interface): the list of **Past runs and comparison**
+   * - ``quantra_terminal.log``, ``quantra_gui.log``
+     - output of the runs started from the interface, and messages of the interface itself
 
 At the end of a run the console prints a **Run Summary** with, for each format, k-effective, the error against the
 reference in pcm, the iterations, the build and solve times, the storage and the peak memory.
